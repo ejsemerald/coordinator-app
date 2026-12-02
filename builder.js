@@ -154,9 +154,51 @@ function daily(d, photos, assets, cfg) {
   });
 }
 
+/* ---------- تنسيق وتجميع الإجابات المنظمة (الشهري) ---------- */
+function fmtAns(ty, st, txt) {
+  st = st || {}; const t = String(txt || '').trim(); let s = '';
+  if (ty === 'yn') s = st.y || '';
+  else if (ty === 'ps') {
+    const ps = st.ps || {}, ks = Object.keys(ps).filter(k => +ps[k] > 0);
+    if (ks.length) s = ks.reduce((a, k) => a + (+ps[k]), 0) + ' : ' + ks.map(k => k + ' (' + ps[k] + ')').join('، ');
+  } else if (ty === 'num' || ty === 'sch') {
+    const names = st.s || [], hasN = st.n !== undefined && st.n !== null && st.n !== '';
+    if (hasN || names.length) { s = String(hasN ? st.n : names.length); if (names.length) s += ' : ' + names.join('، '); }
+  }
+  return [s, t].filter(Boolean).join(' – ');
+}
+function aggLines(ty, rows) {
+  const out = [];
+  if (ty === 'yn') {
+    const y = rows.filter(r => (r.st || {}).y === 'نعم').length, n = rows.filter(r => (r.st || {}).y === 'لا').length;
+    if (y || n) out.push('نعم: ' + y + ' | لا: ' + n);
+    rows.forEach(r => { const v = (r.st || {}).y, t = String(r.txt || '').trim(); if (v || t) out.push(r.who + ': ' + [v, t].filter(Boolean).join(' – ')); });
+    return out;
+  }
+  if (ty === 'txt' || !ty) { rows.forEach(r => { const t = String(r.txt || '').trim(); if (t) out.push(r.who + ': ' + t); }); return out; }
+  let total = 0, any = false; const lines = [];
+  rows.forEach(r => {
+    const st = r.st || {}; let n = null, names = [];
+    if (ty === 'ps') {
+      const ps = st.ps || {}, ks = Object.keys(ps).filter(k => +ps[k] > 0);
+      if (ks.length) { n = ks.reduce((a, k) => a + (+ps[k]), 0); names = ks.map(k => k + ' (' + ps[k] + ')'); }
+    } else {
+      names = st.s || [];
+      if (st.n !== undefined && st.n !== null && st.n !== '' && !isNaN(+st.n)) n = +st.n; else if (names.length) n = names.length;
+    }
+    const t = String(r.txt || '').trim();
+    if (n !== null || t) {
+      if (n !== null) { total += n; any = true; }
+      lines.push(r.who + ': ' + [n !== null ? String(n) + (names.length ? ' (' + names.join('، ') + ')' : '') : '', t].filter(Boolean).join(' – '));
+    }
+  });
+  if (any) out.push('الإجمالي: ' + total);
+  return out.concat(lines);
+}
+
 /* ---------- monthly report (template-based, A3 landscape) ---------- */
-function monthlySection(tpl, ym, entry, who) {
-  const x = X(); entry = entry || {};
+function monthlySection(tpl, ym, entry, who, opts) {
+  const x = X(); entry = entry || {}; opts = opts || {}; const AG = opts.agg || null;
   const [yy, mm] = ym.split('-').map(Number), M = MONTHS[mm - 1];
   const cols = [900, 2300, 2800, 7200, 6500, 2410], W = cols.reduce((a, b) => a + b, 0), sz = 32;
   const RS = x.VerticalMergeType.RESTART, CT = x.VerticalMergeType.CONTINUE, TOP = x.VerticalAlign.TOP;
@@ -168,15 +210,26 @@ function monthlySection(tpl, ym, entry, who) {
   tpl.forEach(f => {
     const fill = f.num % 2 === 1 ? 'FFF2CC' : 'E2EFD9';
     f.items.forEach((it, k) => {
-      const ans = (entry.a || {})[it.id] || [];
       const qp = it.qs.map(q => T(q.replace(/\{M\}/g, M)));
       const ap = [];
       it.qs.forEach((q, i) => {
-        const lines = String(ans[i] || '').split(/\r?\n/).map(v => v.trim()).filter(Boolean);
+        const ty = (it.ty || [])[i] || 'txt'; let lines;
+        if (AG) {
+          lines = aggLines(ty, AG.map(r => ({ who: r.who, st: ((r.entry.s || {})[it.id] || [])[i], txt: ((r.entry.a || {})[it.id] || [])[i] })));
+        } else {
+          lines = fmtAns(ty, ((entry.s || {})[it.id] || [])[i], ((entry.a || {})[it.id] || [])[i]).split(/\r?\n/).map(v => v.trim()).filter(Boolean);
+        }
         if (lines.length) lines.forEach(l => ap.push(T(l))); else ap.push(T(''));
       });
-      const note = (entry.n && entry.n[it.id] != null) ? entry.n[it.id] : (it.note || '');
-      const np = String(note).split(/\r?\n/).map(v => v.trim()).filter(Boolean).map(l => T(l));
+      let nlines;
+      if (AG) {
+        nlines = []; if (it.note && it.note.trim()) nlines.push(it.note.trim());
+        AG.forEach(r => { const nt = (r.entry.n || {})[it.id]; if (nt && nt.trim() && nt.trim() !== (it.note || '').trim()) nlines.push(r.who + ': ' + nt.trim()); });
+      } else {
+        const note = (entry.n && entry.n[it.id] != null) ? entry.n[it.id] : (it.note || '');
+        nlines = String(note).split(/\r?\n/).map(v => v.trim()).filter(Boolean);
+      }
+      const np = nlines.map(l => T(l));
       const first = k === 0, vm = first ? RS : CT;
       rows.push(ROW([
         C(first ? [PC(String(f.num), { size: sz })] : [], cols[0], { fill, vm }),
@@ -186,7 +239,7 @@ function monthlySection(tpl, ym, entry, who) {
       ]));
     });
   });
-  const pts = entry.p || [], N = Math.max(10, pts.length);
+  const pts = AG ? [].concat(...AG.map(r => (r.entry.p || []).filter(v => v && String(v).trim()).map(v => r.who + ': ' + String(v).trim()))) : (entry.p || []), N = Math.max(10, pts.length);
   for (let i = 0; i < N; i++) {
     const first = i === 0, vm = first ? RS : CT;
     rows.push(ROW([
@@ -204,11 +257,16 @@ function monthlyForm(tpl, ym, entry, who) {
   return new x.Document({ creator: 'Emerald', title: 'التقرير الشهري', styles: { default: { document: { run: { font: 'Arial', size: 32 } } } },
     sections: [monthlySection(tpl, ym, entry, who)] });
 }
+function monthlyAgg(tpl, ym, rows, label) {
+  const x = X();
+  return new x.Document({ creator: 'Emerald', title: 'التقرير الشهري المجمع', styles: { default: { document: { run: { font: 'Arial', size: 32 } } } },
+    sections: [monthlySection(tpl, ym, {}, label, { agg: rows })] });
+}
 function monthlyMulti(list, ym) {
   const x = X();
   return new x.Document({ creator: 'Emerald', title: 'التقرير الشهري المجمع', styles: { default: { document: { run: { font: 'Arial', size: 32 } } } },
     sections: list.map(it => monthlySection(it.tpl, ym, it.entry, it.who)) });
 }
 
-root.Builder = { daily, monthlyForm, monthlyMulti, MONTHS };
+root.Builder = { daily, monthlyForm, monthlyMulti, monthlyAgg, fmtAns, aggLines, MONTHS };
 })(typeof window !== 'undefined' ? window : globalThis);
