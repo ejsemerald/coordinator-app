@@ -202,6 +202,8 @@ select.qy,input.qn{max-width:170px}
 <script src="docx.js"></script>
 <script src="data.js"></script>
 <script src="builder.js"></script>
+<script src="jszip.min.js"></script>
+<script src="mdoc.js"></script>
 <script>
 const {SECTIONS,SCHOOLS,ATT}=APPDATA;
 let CUR_SCHOOLS=SCHOOLS,PFX='',ME=null,PROF=null,STARTED=false,_FB=null,AUTH_REG=false,AUTH_BUSY=false,ADM=null;
@@ -341,7 +343,7 @@ const mAll=()=>jget('months',{});
 function tpl(){return tplFrom(jget('mcustom',[]),jget('mhidden',[]))}
 function tplFrom(custom,hid){
   const files=JSON.parse(JSON.stringify(APPDATA.MONTHLY));hid=hid||[];
-  (custom||[]).forEach(c=>{let f=files.find(x=>x.name===c.file);if(!f){f={num:Math.max(0,...files.map(x=>x.num))+1,name:c.file,items:[]};files.push(f)}f.items.push({id:c.id,name:c.name,qs:c.qs,ty:c.ty||c.qs.map(()=>'txt'),note:c.note||'',custom:true})});
+  (custom||[]).forEach(c=>{const cf=(APPDATA.FILE_ALIAS||{})[c.file]||c.file;let f=files.find(x=>x.name===cf);if(!f){const nn=Math.max(0,...files.map(x=>x.num))+1;f={num:nn,name:cf,ng:'c'+nn,items:[]};files.push(f)}f.items.push({id:c.id,name:c.name,qs:c.qs,ty:c.ty||c.qs.map(()=>'txt'),note:c.note||'',custom:true})});
   files.forEach(f=>f.items=f.items.filter(i=>!hid.includes(i.id)));
   return files.filter(f=>f.items.length);
 }
@@ -355,6 +357,7 @@ function qCtl(ty,st,key){
   const sel=st.s||[],nv=st.n!=null?st.n:'';
   if(ty==='num')return `<input class="qn" type="number" inputmode="numeric" min="0" placeholder="العدد" value="${nv}" oninput="mSaveField()">`;
   if(ty==='yn')return `<select class="qy" onchange="mSaveField()"><option value="">— اختر —</option><option${st.y==='نعم'?' selected':''}>نعم</option><option${st.y==='لا'?' selected':''}>لا</option></select>`;
+  if(ty==='rate')return `<select class="qy" onchange="mSaveField()"><option value="">— اختر التقييم —</option>`+['ضعيف','متوسط','جيد','جيد جداً','ممتاز'].map(v=>`<option${st.y===v?' selected':''}>${v}</option>`).join('')+'</select>';
   if(ty==='sch'){const auto=(sel.length&&st.n===sel.length)?sel.length:'';
     return `<div class="row"><input class="qn" type="number" inputmode="numeric" min="0" placeholder="العدد" value="${nv}" data-auto="${auto}" oninput="this.dataset.auto='';mSaveField()"><button class="btn sec" style="margin:0;width:auto;padding:8px 12px" onclick="togSch('${key}')">🏫 اختر المدارس</button></div>`
      +`<div id="sc_${key}" class="schbox" style="display:${sel.length?'block':'none'}">`+CUR_SCHOOLS.map(sc=>`<label class="ck"><input type="checkbox" class="qs" value="${esc(sc)}"${sel.includes(sc)?' checked':''} onchange="schChg(this)"> ${esc(sc)}</label>`).join('')+'</div>';}
@@ -367,13 +370,14 @@ function schChg(cb){const b=cb.closest('.qb'),qn=b.querySelector('.qn'),n=b.quer
 function buildMonth(){
   const ym=$('month').value;if(!ym){$('mform').innerHTML='';return}
   const M=mName(ym),e=Object.assign({a:{},n:{},p:[],s:{}},mAll()[ym]||{});let h='';
+  const mm=+ym.slice(5,7);
   tpl().forEach(f=>{
-    h+=`<details><summary>${f.num}- ${esc(f.name)}<span class="cnt"></span></summary>`;
+    h+=`<details><summary>${f.num}- ${esc(MDoc.showText(f.name,M,mm))}<span class="cnt"></span></summary>`;
     f.items.forEach(it=>{
-      h+=`<div class="item"><p><b>${esc(it.name)}</b> <a href="#" onclick="${it.custom?'delItem':'hideItem'}('${it.id}');return false">${it.custom?'حذف':'إخفاء'}</a></p>`;
+      h+=`<div class="item"><p><b>${esc(MDoc.showText(it.name,M,mm))}</b> <a href="#" onclick="${it.custom?'delItem':'hideItem'}('${it.id}');return false">${it.custom?'حذف':'إخفاء'}</a></p>`;
       it.qs.forEach((q,i)=>{
         const ty=(it.ty||[])[i]||'txt',st=(((e.s||{})[it.id])||[])[i]||{},key=it.id+'_'+i,id='m_'+key;
-        h+=`<div class="qb" data-i="${it.id}" data-q="${i}" data-ty="${ty}"><p class="small">${esc(q.replace(/\{M\}/g,M))}</p>${qCtl(ty,st,key)}<div class="row" style="margin-top:4px"><textarea class="qt" id="${id}" placeholder="${ty==='txt'?'':'ملاحظة (اختياري)'}" style="${ty==='txt'?'':'min-height:38px'}" oninput="mSaveField()">${esc((e.a[it.id]||[])[i])}</textarea><button class="mic" onclick="mic('${id}',this)">🎤</button></div></div>`;
+        h+=`<div class="qb" data-i="${it.id}" data-q="${i}" data-ty="${ty}"><p class="small">${esc(MDoc.showText(q,M,mm))}</p>${qCtl(ty,st,key)}<div class="row" style="margin-top:4px"><textarea class="qt" id="${id}" placeholder="${ty==='txt'?'':'ملاحظة (اختياري)'}" style="${ty==='txt'?'':'min-height:38px'}" oninput="mSaveField()">${esc((e.a[it.id]||[])[i])}</textarea><button class="mic" onclick="mic('${id}',this)">🎤</button></div></div>`;
       });
       h+=`<p class="small">ملاحظات</p><textarea id="mn_${it.id}" data-n="${it.id}" oninput="mSaveField()">${esc(e.n[it.id]!=null?e.n[it.id]:it.note)}</textarea></div>`;
     });
@@ -385,7 +389,7 @@ function buildMonth(){
   mCounts();renderHidden();
 }
 function mSaveField(){
-  const ym=$('month').value;if(!ym)return;const e={a:{},n:{},p:[],s:{}};
+  const ym=$('month').value;if(!ym)return;const e={a:{},n:{},p:[],s:{},tv:2};
   document.querySelectorAll('#mform .qb').forEach(b=>{
     const id=b.dataset.i,qi=+b.dataset.q;(e.a[id]=e.a[id]||[])[qi]=b.querySelector('textarea.qt').value;
     const st={},qn=b.querySelector('.qn'),qy=b.querySelector('.qy'),sc=[...b.querySelectorAll('.qs:checked')].map(x=>x.value),ps={};
@@ -416,12 +420,15 @@ function renderHidden(){
   const hid=jget('mhidden',[]),names={};APPDATA.MONTHLY.forEach(f=>f.items.forEach(i=>names[i.id]=f.name+' – '+i.name));
   $('hid').innerHTML=hid.length?'<p class="small">بنود مخفية:</p>'+hid.map(id=>`<div class="hist"><span>${esc(names[id]||id)}</span><button onclick="showItem('${id}')">إظهار</button></div>`).join(''):'';
 }
+let TB=null;
+async function tplBuf(){if(!TB){const r=await fetch('template.docx');if(!r.ok)throw new Error('تعذر تحميل قالب التقرير الشهري');TB=await r.arrayBuffer()}return TB}
+const ownerLabel=()=>'قطاع '+(PROF&&(PROF.displayName||PROF.name)||'');
 async function exportMonth(){
   const ym=$('month').value;if(!ym){alert('اختر الشهر');return}
   mSaveField();busy(true);
   try{
     const emp=(L.g('emp')||'').trim().split(/\s+/).slice(0,2).join('_');
-    const blob=await docx.Packer.toBlob(Builder.monthlyForm(tpl(),ym,mAll()[ym]||{}));
+    const blob=await MDoc.build(await tplBuf(),[{tpl:tpl(),entry:mAll()[ym]||{},label:ownerLabel()}],ym);
     download(blob,'فريق_المنسقين_تقرير_شهر_'+mName(ym)+'_'+ym.slice(0,4)+'م'+(emp?'_'+emp:'')+'.docx');
   }catch(err){alert('حدث خطأ أثناء إنشاء الملف: '+err.message)}
   busy(false);
@@ -515,8 +522,13 @@ function route(){
   $('ubar').style.display='none';
 }
 async function refreshProfile(){busy(true);try{PROF=await _FB.getProfile(ME.uid);if(PROF)window.localStorage.setItem('prof_'+ME.uid,JSON.stringify(PROF))}catch(e){alert(errAr(e))}busy(false);if(PROF)route()}
+function migrateMonths(){
+  const all=jget('months',{});let ch=false;
+  Object.keys(all).forEach(k=>{if((all[k].tv||0)<2){all[k]=MDoc.migrate(all[k]);all[k].u=Date.now();ch=true;setTimeout(()=>qAdd('m',k),0)}});
+  if(ch)jset('months',all);
+}
 function startApp(){
-  if(STARTED)return;STARTED=true;
+  if(STARTED)return;STARTED=true;migrateMonths();
   CUR_SCHOOLS=(PROF.schools&&PROF.schools.length)?PROF.schools:SCHOOLS;
   if(!L.g('emp'))L.s('emp',PROF.displayName||PROF.name||'');
   build();
@@ -601,8 +613,8 @@ async function pullAll(ym){
   rv.forEach(r=>{let v;try{v=JSON.parse(r.json)}catch(e){return}if(!v||!v.id)return;delete v._cfg;const id=v.id;seen.add(id);if(q.dv.includes(id))return;const l=st[id];
     if(!l||((v.u||0)>(l.u||0)&&!q.v.includes(id))){st[id]=v;changed=true}else if((l.u||0)>(v.u||0)&&!q.v.includes(id))q.v.push(id)});
   putStore(st);
-  rm.forEach(r=>{let m;try{m=JSON.parse(r.json)}catch(e){return}const k=r.ym;if(!k)return;seen.add('m'+k);const l=ms[k];
-    if(!l||((m.u||0)>(l.u||0)&&!q.m.includes(k))){ms[k]={a:m.a||{},n:m.n||{},p:m.p||[],s:m.s||{},u:m.u||0};mergeTpl(m.custom,m.hidden);changed=true}else if((l.u||0)>(m.u||0)&&!q.m.includes(k))q.m.push(k)});
+  rm.forEach(r=>{let m;try{m=JSON.parse(r.json)}catch(e){return}const k=r.ym;if(!k)return;m=MDoc.migrate(m);seen.add('m'+k);const l=ms[k];
+    if(!l||((m.u||0)>(l.u||0)&&!q.m.includes(k))){ms[k]={a:m.a||{},n:m.n||{},p:m.p||[],s:m.s||{},tv:2,u:m.u||0};mergeTpl(m.custom,m.hidden);changed=true}else if((l.u||0)>(m.u||0)&&!q.m.includes(k))q.m.push(k)});
   jset('months',ms);
   if(!ym){Object.keys(st).forEach(id=>{if(st[id].school&&!seen.has(id)&&!q.v.includes(id)&&!q.dv.includes(id))q.v.push(id)});Object.keys(ms).forEach(k=>{if(!seen.has('m'+k)&&!q.m.includes(k))q.m.push(k)})}
   sqSet(q);return changed;
@@ -613,7 +625,7 @@ async function pushVisit(v){
 }
 async function pushMonth(k){
   const m=mAll()[k];if(!m)return;
-  await wt(_FB.putDoc('months',uname()+'__'+k,{ownerEmail:ME.email,team:PROF.team,ownerName:PROF.displayName||PROF.name||uname(),ym:k,updatedAt:m.u||0,json:JSON.stringify({a:m.a||{},n:m.n||{},p:m.p||[],s:m.s||{},u:m.u||0,custom:jget('mcustom',[]),hidden:jget('mhidden',[])})}));
+  await wt(_FB.putDoc('months',uname()+'__'+k,{ownerEmail:ME.email,team:PROF.team,ownerName:PROF.displayName||PROF.name||uname(),ym:k,updatedAt:m.u||0,json:JSON.stringify({a:m.a||{},n:m.n||{},p:m.p||[],s:m.s||{},tv:2,u:m.u||0,custom:jget('mcustom',[]),hidden:jget('mhidden',[])})}));
 }
 function refreshUI(){renderHist();buildMonth();const st=store();if(cur&&st[cur])fill(st[cur])}
 async function syncNow(opt){
@@ -653,7 +665,7 @@ async function repLoad(){
   try{
     const f=[['ym','==',ym]];if(PROF.role==='sector_head')f.unshift(['team','==',PROF.team]);
     const [v,m]=await Promise.all([wt(_FB.queryDocs('visits',f)),wt(_FB.queryDocs('months',f))]);
-    const P=r=>{let o={};try{o=JSON.parse(r.json)}catch(e){}return{id:r.id,who:r.ownerName||'',team:r.team,pc:r.pc||0,d:o}};
+    const P=r=>{let o={};try{o=JSON.parse(r.json)}catch(e){}if(!o.f&&(o.a||o.s)&&(o.tv||0)<2){const cu=o.custom,hi=o.hidden;o=MDoc.migrate(o);o.custom=cu;o.hidden=hi}return{id:r.id,who:r.ownerName||'',team:r.team,pc:r.pc||0,d:o}};
     REP.v=v.map(P).sort((a,b)=>(a.who+a.d.date).localeCompare(b.who+b.d.date));REP.m=m.map(P).sort((a,b)=>a.who.localeCompare(b.who));
     const names=[...new Set(REP.v.concat(REP.m).map(r=>r.who))].sort(),cur0=$('rwho').value;
     $('rwho').innerHTML='<option value="">كل المنسقين</option>'+names.map(n=>`<option${n===cur0?' selected':''}>${esc(n)}</option>`).join('');
@@ -683,22 +695,22 @@ async function repExport(i){
 }
 async function repMonthOne(i){
   const r=REP.m[i],ym=$('rmonth').value;busy(true);
-  try{download(await docx.Packer.toBlob(Builder.monthlyForm(tplFrom(r.d.custom,r.d.hidden),ym,r.d,r.who)),'فريق_المنسقين_تقرير_شهر_'+mName(ym)+'_'+ym.slice(0,4)+'م_'+safe(r.who)+'.docx')}
+  try{download(await MDoc.build(await tplBuf(),[{tpl:tplFrom(r.d.custom,r.d.hidden),entry:r.d,label:'قطاع '+r.who}],ym),'فريق_المنسقين_تقرير_شهر_'+mName(ym)+'_'+ym.slice(0,4)+'م_'+safe(r.who)+'.docx')}
   catch(e){alert('حدث خطأ أثناء إنشاء الملف: '+e.message)}busy(false);
 }
 async function repMonthAgg(){
   const ym=$('rmonth').value,list=repMon().map(x=>x.r);if(!list.length){alert('لا توجد تقارير شهرية للتجميع');return}
   const chief=PROF.role==='chief',t=chief?$('rteam').value:'',w=$('rwho').value;
-  let label=chief?(t?'قطاع '+TEAM_AR[t]:'كل القطاعات'):'قطاع '+(TEAM_AR[PROF.team]||'');if(w)label+=' – '+w;
+  let label=chief?(t?'قطاع '+TEAM_AR[t]:'كل القطاعات'):'قطاع '+(TEAM_AR[PROF.team]||'');if(w)label='قطاع '+w;
   const rows=list.map(r=>({who:r.who+(chief&&!t?' ('+(TEAM_AR[r.team]||'')+')':''),entry:r.d}));
   busy(true);
-  try{download(await docx.Packer.toBlob(Builder.monthlyAgg(aggTpl(list.map(r=>r.d)),ym,rows,label)),'التقرير_الشهري_المجمع_'+safe(label)+'_'+mName(ym)+'_'+ym.slice(0,4)+'م.docx')}
+  try{download(await MDoc.build(await tplBuf(),[{tpl:aggTpl(list.map(r=>r.d)),AG:rows,label}],ym),'التقرير_الشهري_المجمع_'+safe(label)+'_'+mName(ym)+'_'+ym.slice(0,4)+'م.docx')}
   catch(e){alert('حدث خطأ أثناء إنشاء الملف: '+e.message)}busy(false);
 }
 async function repMonthAll(){
   const ym=$('rmonth').value,list=repMon().map(x=>x.r);if(!list.length){alert('لا توجد تقارير شهرية للتجميع');return}
   busy(true);
-  try{download(await docx.Packer.toBlob(Builder.monthlyMulti(list.map(r=>({tpl:tplFrom(r.d.custom,r.d.hidden),entry:r.d,who:r.who})),ym)),'التقرير_الشهري_المجمع_'+mName(ym)+'_'+ym.slice(0,4)+'م.docx')}
+  try{download(await MDoc.build(await tplBuf(),list.map(r=>({tpl:tplFrom(r.d.custom,r.d.hidden),entry:r.d,label:'قطاع '+r.who})),ym),'التقارير_الشهرية_كاملة_'+mName(ym)+'_'+ym.slice(0,4)+'م.docx')}
   catch(e){alert('حدث خطأ أثناء إنشاء الملف: '+e.message)}busy(false);
 }
 
