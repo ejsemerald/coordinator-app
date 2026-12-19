@@ -11,7 +11,7 @@ function t12(t) { if (!t) return ''; const [h0, m] = t.split(':').map(Number); c
 function dmy(s) { const [y, m, d] = s.split('-'); return d + '-' + m + '-' + y; }
 function dayName(s) { const [y, m, d] = s.split('-').map(Number); return DAYS[new Date(y, m - 1, d).getDay()]; }
 const LEGACY = ['الإسكندرية','القاهرة','الدقهلية','الغربية','الشرقية','الفيوم','البحر الأحمر'];
-function schoolFull(n) { n = (n || '').trim(); const m = n.match(/^(.*) - (.+)$/); if (m && LEGACY.indexOf(m[2].trim()) >= 0) n = m[1].trim(); return /المصرية اليابانية/.test(n) ? n : 'المدرسة المصرية اليابانية ' + n; }
+function schoolFull(n) { n = (n || '').trim(); n = ((A && A.SCHOOL_ALIAS) || {})[n] || n; const m = n.match(/^(.*) - (.+)$/); if (m && LEGACY.indexOf(m[2].trim()) >= 0) n = m[1].trim(); return /المصرية اليابانية/.test(n) ? n : 'المدرسة المصرية اليابانية ' + n; }
 
 function R(text, o) {
   o = o || {}; const x = X();
@@ -268,5 +268,5 @@ function monthlyMulti(list, ym) {
     sections: list.map(it => monthlySection(it.tpl, ym, it.entry, it.who)) });
 }
 
-root.Builder = { daily, monthlyForm, monthlyMulti, monthlyAgg, fmtAns, aggLines, MONTHS };
+root.Builder = { daily, monthlyForm, monthlyMulti, monthlyAgg, fmtAns, aggLines, MONTHS, schoolFull, t12, dmy, dayName };
 })(typeof window !== 'undefined' ? window : globalThis);

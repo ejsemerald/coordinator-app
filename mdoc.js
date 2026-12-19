@@ -111,21 +111,15 @@ function tr(cells, h, cant) {
 const W0 = [2018, 1431, 2418, 11615, 2127, 1694];
 
 /* ---------- بناء جدول واحد ---------- */
-function buildTable(job, ym, tblPr, grid0, hdr0) {
+/* تجهيز بيانات الجدول (مشترك بين الوورد والـPDF) */
+function prepare(job, ym) {
   const [yy, mm] = ym.split('-').map(Number), M = MONTHS[mm - 1], ctx = { M, mm };
   const AG = job.AG || null, entry = job.entry || {}, fill = f => f.fill || (f.num % 2 === 0 ? 'FFF2CC' : 'E2EFD9');
-  const W = AG ? [2018, 1431, 2418, 8400, 5400, 1636] : W0;      // التجميع: عمود التفاصيل أوسع عشان سطور المنسقين
-  const grid = AG ? '<w:tblGrid>' + [7, W[0], 845, 586, W[2], W[3], W[4], W[5]].map(w => '<w:gridCol w:w="' + w + '"/>').join('') + '</w:tblGrid>' : grid0;
-  const hdrRow = AG ? hdr0.replace('w:w="11615"', 'w:w="' + W[3] + '"').replace('w:w="2127"', 'w:w="' + W[4] + '"').replace('w:w="1694"', 'w:w="' + W[5] + '"') : hdr0;
   const title = 'التقرير الشهرى لفريق المنسقين عن شهر ' + M + ' لسنة ' + yy + 'م' + (job.label ? ' – ' + job.label : '');
-  let rows = '<w:tr><w:trPr><w:trHeight w:val="806"/><w:jc w:val="center"/></w:trPr>' +
-    tc(21310, pCenter(title, 68, '2B2B00'), { span: 8, fill: 'FFD966', va: 'bottom' }) + '</w:tr>' + hdrRow;
   const flat = [];
   job.tpl.forEach(f => f.items.forEach(it => flat.push({ f, it })));
-  flat.forEach((x, k) => {
-    const { f, it } = x, prev = flat[k - 1], next = flat[k + 1];
-    const mStart = !prev || prev.f.ng !== f.ng, mCont = !mStart, fStart = !prev || prev.f !== f;
-    const fCont = !fStart, color = fill(f);
+  const rows = flat.map((x, k) => {
+    const { f, it } = x, prev = flat[k - 1];
     const qp = [], dp = [];
     it.qs.forEach((q, i) => {
       const ty = (it.ty || [])[i] || 'txt';
@@ -147,21 +141,36 @@ function buildTable(job, ym, tblPr, grid0, hdr0) {
       const note = (entry.n && entry.n[it.id] != null) ? entry.n[it.id] : (it.note || '');
       nl = String(note).split(/\r?\n/).map(v => v.trim()).filter(Boolean);
     }
-    rows += tr(
-      tc(W[0], mStart ? pCenter(String(f.num), 32) : '<w:p/>', { vm: mStart ? 'restart' : 'cont', fill: color, va: 'center' }) +
-      tc(W[1], fStart ? pCenter(monthFill(f.name, M, mm), 32, null, true) : '<w:p/>', { span: 2, vm: fStart ? 'restart' : 'cont', fill: color, dir: 'btLr', va: 'center' }) +
-      tc(W[2], pCenter(monthFill(it.name, M, mm), 32), { fill: color, va: 'center' }) +
-      tc(W[3], qp.map(t => pList(t, 32, '000000', true)).join(''), { fill: color, va: 'center' }) +
-      tc(W[4], (dp.length ? dp : ['']).map(t => pList(t, 32, '002060', true)).join(''), { fill: color, va: 'center' }) +
-      tc(W[5], (nl.length ? nl : ['']).map(t => pList(t, 32)).join(''), { fill: color, va: 'center' }), 1134, true);
+    return { num: f.num, fname: monthFill(f.name, M, mm), iname: monthFill(it.name, M, mm), color: fill(f),
+      mStart: !prev || prev.f.ng !== f.ng, fStart: !prev || prev.f !== f, qp, dp, nl };
   });
   const pts = AG ? [].concat(...AG.map(a => (a.entry.p || []).filter(v => v && String(v).trim()).map(v => a.who + ': ' + String(v).trim()))) : (entry.p || []);
-  const N = Math.max(10, pts.length);
+  return { title, rows, pts: pts.map(v => (v ? String(v) : '')), AG: !!AG, M, yy, mm };
+}
+
+/* ---------- بناء جدول واحد (وورد) ---------- */
+function buildTable(job, ym, tblPr, grid0, hdr0) {
+  const P = prepare(job, ym), AG = P.AG;
+  const W = AG ? [2018, 1431, 2418, 8400, 5400, 1636] : W0;      // التجميع: عمود التفاصيل أوسع عشان سطور المنسقين
+  const grid = AG ? '<w:tblGrid>' + [7, W[0], 845, 586, W[2], W[3], W[4], W[5]].map(w => '<w:gridCol w:w="' + w + '"/>').join('') + '</w:tblGrid>' : grid0;
+  const hdrRow = AG ? hdr0.replace('w:w="11615"', 'w:w="' + W[3] + '"').replace('w:w="2127"', 'w:w="' + W[4] + '"').replace('w:w="1694"', 'w:w="' + W[5] + '"') : hdr0;
+  let rows = '<w:tr><w:trPr><w:trHeight w:val="806"/><w:jc w:val="center"/></w:trPr>' +
+    tc(21310, pCenter(P.title, 68, '2B2B00'), { span: 8, fill: 'FFD966', va: 'bottom' }) + '</w:tr>' + hdrRow;
+  P.rows.forEach(r => {
+    rows += tr(
+      tc(W[0], r.mStart ? pCenter(String(r.num), 32) : '<w:p/>', { vm: r.mStart ? 'restart' : 'cont', fill: r.color, va: 'center' }) +
+      tc(W[1], r.fStart ? pCenter(r.fname, 32, null, true) : '<w:p/>', { span: 2, vm: r.fStart ? 'restart' : 'cont', fill: r.color, dir: 'btLr', va: 'center' }) +
+      tc(W[2], pCenter(r.iname, 32), { fill: r.color, va: 'center' }) +
+      tc(W[3], r.qp.map(t => pList(t, 32, '000000', true)).join(''), { fill: r.color, va: 'center' }) +
+      tc(W[4], (r.dp.length ? r.dp : ['']).map(t => pList(t, 32, '002060', true)).join(''), { fill: r.color, va: 'center' }) +
+      tc(W[5], (r.nl.length ? r.nl : ['']).map(t => pList(t, 32)).join(''), { fill: r.color, va: 'center' }), 1134, true);
+  });
+  const N = Math.max(10, P.pts.length);
   for (let i = 0; i < N; i++) {
     rows += tr(
       tc(W[0], i === 0 ? pCenter('نقاط تحتاج اعادة النظر', 44, '000000', true) : '<w:p/>', { vm: i === 0 ? 'restart' : 'cont', dir: i === 0 ? 'btLr' : null }) +
       tc(845, pCenter(String(i + 1), 28)) +
-      tc(586 + W[2] + W[3] + W[4], pBoth(pts[i] ? String(pts[i]) : '', 28), { span: 4 }) +
+      tc(586 + W[2] + W[3] + W[4], pBoth(P.pts[i] || '', 28), { span: 4 }) +
       tc(W[5], '<w:p/>'), 428, true);
   }
   return '<w:tbl>' + tblPr + grid + rows + '</w:tbl>';
@@ -213,5 +222,5 @@ async function build(tplBuf, jobs, ym, opt) {
   return zip.generateAsync({ type: opt.type || 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', compression: 'DEFLATE' });
 }
 
-root.MDoc = { build, migrate, monthFill, showText, fillCount, singleQ, aggQ, MONTHS };
+root.MDoc = { build, prepare, migrate, monthFill, showText, fillCount, singleQ, aggQ, MONTHS };
 })(typeof window !== 'undefined' ? window : globalThis);

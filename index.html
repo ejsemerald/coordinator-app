@@ -53,6 +53,11 @@ summary .cnt{float:left;font-weight:normal;font-size:12px;color:#777}
 .schbox{background:var(--g2);border-radius:8px;padding:6px 10px;margin:6px 0}
 .ck{display:block;padding:5px 0;font-size:13px}.ck input{width:auto;margin-inline-end:6px}
 select.qy,input.qn{max-width:170px}
+.dcard{background:#fff;border-radius:10px;padding:10px;margin-bottom:10px;box-shadow:0 1px 3px #0002;border-right:5px solid var(--g)}
+.dcard.off{border-right-color:#c62828;background:#fdf0ee}.dcard.mis{border-right-color:#f9a825;background:#fffbea}.dcard.today{outline:2px solid var(--g)}
+.dcard select,.dcard input{margin-top:6px}.dhead{display:flex;justify-content:space-between}
+table.sv{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}table.sv td,table.sv th{border:1px solid #d8e3da;padding:4px;text-align:right}
+table.sv th{background:var(--g2)}table.sv tr.mis td{background:#fff3cd}table.sv tr.lv td{background:#fdecea}table.sv tr.tod td:first-child{font-weight:bold}
 #busy{display:none;position:fixed;inset:0;background:#000a;color:#fff;align-items:center;justify-content:center;font-size:18px;z-index:20}
 </style>
 </head>
@@ -60,9 +65,10 @@ select.qy,input.qn{max-width:170px}
 <header class="top"><img src="banner.png" alt="إميرالد للتطوير التعليمي وإدارة المدارس"></header>
 <div id="ubar"></div>
 <nav>
-<button id="t1" class="on" onclick="go(1)">زيارة اليوم</button>
+<button id="t1" class="on" onclick="go(1)">زيارة</button>
 <button id="t2" onclick="go(2)">السجل</button>
 <button id="t3" onclick="go(3)">الشهر</button>
+<button id="t7" onclick="go(7)" style="display:none">جدولي</button>
 <button id="t6" onclick="go(6)" style="display:none">تقارير</button>
 <button id="t4" onclick="go(4)">حسابي</button>
 <button id="t5" onclick="go(5)" style="display:none">إدارة</button>
@@ -102,6 +108,7 @@ select.qy,input.qn{max-width:170px}
   <label>مسئول القطاع</label><input id="sector" onchange="saveCfg()">
  </div>
  <button class="btn" onclick="exportDoc()">📄 إنهاء اليوم وتصدير ملف وورد</button>
+ <button class="btn sec" onclick="exportDocPdf()">🖨 تصدير PDF</button>
  <button class="btn sec" onclick="newVisit()">➕ زيارة جديدة</button>
 </div>
 
@@ -117,6 +124,7 @@ select.qy,input.qn{max-width:170px}
  <div id="mform"></div>
  <div class="card"><b>نقاط تحتاج إعادة النظر</b><div id="mpoints"></div></div>
  <button class="btn" onclick="exportMonth()">📊 تصدير التقرير الشهري (وورد)</button>
+ <button class="btn sec" onclick="exportMonthPdf()">🖨 تصدير PDF</button>
  <div class="card" style="margin-top:12px">
   <b>إدارة البنود</b>
   <p class="small">القالب مبني على تقرير أكتوبر. تقدر تضيف بند جديد، أو تخفي بند مش محتاجه من جوه الملف.</p>
@@ -145,11 +153,38 @@ select.qy,input.qn{max-width:170px}
   <button class="btn sec" onclick="repLoad()">🔄 تحديث</button>
   <p id="rmsg" class="small"></p>
  </div>
+ <div class="card" id="schvCard">
+  <b>جداول المنسقين الأسبوعية</b>
+  <label>اختر أي يوم في الأسبوع</label><input id="svdate" type="date" onchange="schvLoad()">
+  <div class="row"><button class="btn sec" style="margin:6px 0 0" onclick="schvNav(-1)">الأسبوع السابق</button><button class="btn sec" style="margin:6px 0 0" onclick="schvNav(1)">الأسبوع التالي</button></div>
+  <p id="svmsg" class="small"></p><div id="schv"></div>
+ </div>
  <div class="card"><b>الزيارات اليومية</b><div id="rvis"></div></div>
  <div class="card"><b>التقارير الشهرية</b><div id="rmon"></div>
   <button class="btn" onclick="repMonthAgg()">📊 تقرير شهري مجمّع بالأرقام (وورد)</button>
   <p class="small">بيجمع الأعداد وأسماء المدارس لكل بند، مع تفصيل كل منسق. بيتحسب على المنسقين المعروضين (حسب فلتر القطاع والمنسق).</p>
-  <button class="btn sec" onclick="repMonthAll()">📎 تقارير المنسقين كاملة في ملف واحد (وورد)</button></div>
+  <button class="btn sec" onclick="repMonthAll()">📎 تقارير المنسقين كاملة في ملف واحد (وورد)</button>
+  <div class="row"><button class="btn sec" onclick="repMonthAggPdf()">🖨 المجمّع PDF</button><button class="btn sec" onclick="repMonthAllPdf()">🖨 الكاملة PDF</button></div></div>
+</div>
+<div id="p7" class="page">
+ <div class="card">
+  <b>جدول زياراتي الأسبوعي</b>
+  <p class="small">اكتب جدولك قبل الأسبوع وعدّله لو جت مأمورية. رئيس قطاعك ورئيس المنسقين بيشوفوه أول بأول (لما يكون فيه نت).</p>
+  <div id="swlabel" style="text-align:center;font-weight:bold;padding:6px 0"></div>
+  <div class="row"><button class="btn sec" style="margin:0" onclick="schNav(-1)">الأسبوع السابق</button><button class="btn sec" style="margin:0" onclick="schNav(1)">الأسبوع التالي</button></div>
+  <div class="row"><button class="btn sec" style="margin:6px 0 0" onclick="schToday()">هذا الأسبوع</button><button class="btn sec" style="margin:6px 0 0" onclick="schCopyPrev()">📋 نسخ من الأسبوع السابق</button></div>
+ </div>
+ <div id="sdays"></div>
+ <div class="card">
+  <b>شيت الحضور والانصراف (للمرتبات)</b>
+  <p class="small">بيتعمل من الجدول اللي فوق، عن الفترة من 21 الشهر اللي قبله لـ20 من الشهر المختار، بنفس شكل شيتك واسمك مكتوب عليه.</p>
+  <label>الشهر</label><input id="amonth" type="month">
+  <label>الاسم في الشيت</label><input id="aname" onchange="attSave()">
+  <label>المسمى الوظيفي</label><input id="ajob" onchange="attSave()">
+  <button class="btn" onclick="attExcel()">📊 تصدير شيت الحضور (إكسيل)</button>
+  <button class="btn sec" onclick="attPdf()">🖨 تصدير الشيت PDF</button>
+  <button class="btn sec" onclick="schPdf()">🖨 جدول الأسبوع PDF</button>
+ </div>
 </div>
 <div id="p4" class="page">
  <div class="card"><b>حسابي</b><div id="acct" style="margin-top:8px;font-size:14px;line-height:1.9"></div></div>
@@ -204,6 +239,8 @@ select.qy,input.qn{max-width:170px}
 <script src="builder.js"></script>
 <script src="jszip.min.js"></script>
 <script src="mdoc.js"></script>
+<script src="xdoc.js"></script>
+<script src="pv.js"></script>
 <script>
 const {SECTIONS,SCHOOLS,ATT}=APPDATA;
 let CUR_SCHOOLS=SCHOOLS,PFX='',ME=null,PROF=null,STARTED=false,_FB=null,AUTH_REG=false,AUTH_BUSY=false,ADM=null;
@@ -218,7 +255,7 @@ const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(
 const safe=s=>String(s||'').replace(/[\\/:*?"<>|]/g,'').trim().replace(/\s+/g,'_');
 let cur=null;
 
-function go(n){[1,2,3,4,5,6].forEach(i=>{$('p'+i).classList.toggle('on',i==n);$('t'+i).classList.toggle('on',i==n)});if(n==2)renderHist();if(n==5)adminLoad();if(n==4)acctRender();if(n==6)repLoad()}
+function go(n){[1,2,3,4,5,6,7].forEach(i=>{$('p'+i).classList.toggle('on',i==n);$('t'+i).classList.toggle('on',i==n)});if(n==7)schOpen();if(n==2)renderHist();if(n==5)adminLoad();if(n==4)acctRender();if(n==6)repLoad()}
 
 /* ---------- الصور (IndexedDB) ---------- */
 let _db;
@@ -306,7 +343,7 @@ async function delVisit(id){
 }
 function renderHist(){
   const v=Object.values(store()).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  $('hist').innerHTML=v.length?v.map(x=>`<div class="hist"><span onclick="openVisit('${x.id}')">${x.date||''} – ${esc(x.school)||'بدون مدرسة'}</span><span><button onclick="exportDoc('${x.id}')">📄</button> <button onclick="delVisit('${x.id}')">🗑</button></span></div>`).join(''):'<p class="small">لا توجد زيارات بعد</p>';
+  $('hist').innerHTML=v.length?v.map(x=>`<div class="hist"><span onclick="openVisit('${x.id}')">${x.date||''} – ${esc(x.school)||'بدون مدرسة'}</span><span><button onclick="exportDoc('${x.id}')">📄</button> <button onclick="exportDocPdf('${x.id}')">🖨</button> <button onclick="delVisit('${x.id}')">🗑</button></span></div>`).join(''):'<p class="small">لا توجد زيارات بعد</p>';
 }
 
 /* ---------- الإدخال الصوتي ---------- */
@@ -462,7 +499,7 @@ function stateShow(title,msg,btns){
   $('stBtns').innerHTML=(btns||[]).map(b=>`<button class="btn ${b[2]||'sec'}" onclick="${b[1]}">${b[0]}</button>`).join('');
 }
 function isAdminUser(){return !!ME&&(((window.APP_CFG&&APP_CFG.adminUsers)||[]).includes(_FB.userOf(ME.email))||(PROF&&PROF.isAdmin===true))}
-function showTabs(list){[1,2,3,4,5,6].forEach(i=>{$('t'+i).style.display=list.includes(i)?'':'none'})}
+function showTabs(list){[1,2,3,4,5,6,7].forEach(i=>{$('t'+i).style.display=list.includes(i)?'':'none'})}
 function authToggle(){
   AUTH_REG=!AUTH_REG;$('authTitle').textContent=AUTH_REG?'حساب جديد':'تسجيل الدخول';$('aGo').textContent=AUTH_REG?'تسجيل':'دخول';
   $('aTog').textContent=AUTH_REG?'عندي حساب؟ ادخل':'حساب جديد؟ سجّل هنا';$('regName').style.display=$('regPass2').style.display=AUTH_REG?'block':'none';$('aMsg').textContent='';
@@ -509,12 +546,32 @@ function claimLegacy(){
   keys.forEach(k=>{const v=ls.getItem(k);if(v!==null&&ls.getItem(PFX+k)===null)ls.setItem(PFX+k,v);ls.removeItem(k)});
   ls.setItem('legacyClaimed','1');
 }
+/* لو المنسق سجّل في مشروع Firebase جديد بنفس اسم المستخدم: بياناته القديمة على الجهاز بتتنقل لحسابه الجديد وبتترفع للسحابة الجديدة */
+function claimOldAccounts(){
+  const ls=window.localStorage,me=_FB.userOf(ME.email),keys=['visits','months','sched','emp','cfg','att','mcustom','mhidden','last'];
+  const jp=x=>{try{return JSON.parse(x)||{}}catch(e){return {}}};
+  for(let i=0;i<ls.length;i++){
+    const k=ls.key(i),m=k&&k.match(/^prof_(.+)$/);if(!m||m[1]===ME.uid)continue;
+    const pf=jp(ls.getItem(k));if(pf.username!==me)continue;
+    const ou=m[1],flag='claimedFrom_'+ou+'_'+ME.uid;if(ls.getItem(flag))continue;
+    let any=false;
+    keys.forEach(kk=>{
+      const ov=ls.getItem('u_'+ou+'_'+kk);if(ov===null)return;any=true;
+      const nk=PFX+kk,nv=ls.getItem(nk);
+      if(nv===null)ls.setItem(nk,ov);
+      else if(kk==='visits'||kk==='months')ls.setItem(nk,JSON.stringify(Object.assign({},jp(ov),jp(nv))));
+      else if(kk==='sched'){const a=Object.assign({days:{},wu:{}},jp(ov)),b=Object.assign({days:{},wu:{}},jp(nv));ls.setItem(nk,JSON.stringify({days:Object.assign({},a.days,b.days),wu:Object.assign({},a.wu,b.wu)}))}
+    });
+    if(any)ls.removeItem(PFX+'syncInit');
+    ls.setItem(flag,'1');
+  }
+}
 function route(){
   const admin=isAdminUser(),role=PROF.role,work=['coordinator','sector_head'].includes(role);
   $('state').style.display='none';$('auth').style.display='none';
   const ub=$('ubar');ub.style.display='flex';ub.innerHTML=`<span>👤 ${esc(PROF.displayName||PROF.name||_FB.userOf(ME.email))}</span><span id="syncst" onclick="syncNow({pull:true})" style="cursor:pointer"></span><span class="tag">${ROLE_AR[role]||role}${admin?' + أدمن':''}</span>`;
   if(work){
-    claimLegacy();startApp();const base=role==='sector_head'?[1,2,3,6,4]:[1,2,3,4];if(role==='sector_head')initViewer();showTabs(admin?base.concat(5):base);go(1);startSync();return;
+    claimLegacy();claimOldAccounts();startApp();const base=role==='sector_head'?[1,2,3,7,6,4]:[1,2,3,7,4];if(role==='sector_head')initViewer();showTabs(admin?base.concat(5):base);go(1);startSync();return;
   }
   if(role==='chief'){initViewer();showTabs(admin?[6,4,5]:[6,4]);go(6);return}
   if(admin){showTabs([4,5]);go(5);return}
@@ -522,14 +579,29 @@ function route(){
   $('ubar').style.display='none';
 }
 async function refreshProfile(){busy(true);try{PROF=await _FB.getProfile(ME.uid);if(PROF)window.localStorage.setItem('prof_'+ME.uid,JSON.stringify(PROF))}catch(e){alert(errAr(e))}busy(false);if(PROF)route()}
+const fixSchool=x=>((APPDATA.SCHOOL_ALIAS||{})[x])||x;
+function migrateSchoolNames(){
+  const al=APPDATA.SCHOOL_ALIAS||{};if(!Object.keys(al).length)return;
+  const st=store();let ch=false;
+  Object.keys(st).forEach(id=>{const v=st[id];let c=false;if(al[v.school]){v.school=al[v.school];c=true}if(al[v.schoolSel]){v.schoolSel=al[v.schoolSel];c=true}if(c){v.u=Date.now();ch=true;setTimeout(()=>qAdd('v',id),0)}});
+  if(ch)putStore(st);
+  const ms=mAll();let mc=false;
+  Object.keys(ms).forEach(k=>{const m=ms[k];let c=false;
+    Object.keys(m.s||{}).forEach(it=>(m.s[it]||[]).forEach(q=>{if(!q)return;if(q.s)q.s=q.s.map(x=>{if(al[x]){c=true;return al[x]}return x});if(q.ps)Object.keys(q.ps).forEach(x=>{if(al[x]){q.ps[al[x]]=(q.ps[al[x]]||0)+q.ps[x];delete q.ps[x];c=true}})}));
+    if(c){m.u=Date.now();mc=true;setTimeout(()=>qAdd('m',k),0)}});
+  if(mc)jset('months',ms);
+  const S=sget();let sc=false;
+  Object.keys(S.days).forEach(d=>{const e=S.days[d];if(e.k==='sch'&&al[e.s]){e.s=al[e.s];S.wu[weekStart(d)]=Date.now();sc=true;setTimeout(()=>qAdd('w',weekStart(d)),0)}});
+  if(sc)sset(S);
+}
 function migrateMonths(){
   const all=jget('months',{});let ch=false;
   Object.keys(all).forEach(k=>{if((all[k].tv||0)<2){all[k]=MDoc.migrate(all[k]);all[k].u=Date.now();ch=true;setTimeout(()=>qAdd('m',k),0)}});
   if(ch)jset('months',all);
 }
 function startApp(){
-  if(STARTED)return;STARTED=true;migrateMonths();
-  CUR_SCHOOLS=(PROF.schools&&PROF.schools.length)?PROF.schools:SCHOOLS;
+  if(STARTED)return;STARTED=true;migrateMonths();migrateSchoolNames();
+  CUR_SCHOOLS=((PROF.schools&&PROF.schools.length)?PROF.schools:SCHOOLS).map(fixSchool);
   if(!L.g('emp'))L.s('emp',PROF.displayName||PROF.name||'');
   build();
 }
@@ -593,9 +665,131 @@ async function admSync(){
   catch(e){alert(errAr(e))}busy(false);adminLoad();
 }
 
+/* ================= تصدير PDF (طباعة المتصفح → حفظ كـ PDF) ================= */
+async function exportDocPdf(id){
+  save();const d=id?store()[id]:collect();if(!d.school){alert('اختر المدرسة أولا');return}
+  busy(true);const urls=[];let html;
+  try{const photos=[];for(const p of await getPhotos(d.id)){const u=URL.createObjectURL(p.blob);urls.push(u);photos.push({url:u,caption:p.caption})}html=PV.daily(d,photos,cfgGet())}
+  catch(e){busy(false);alert('تعذر التصدير: '+e.message);return}
+  busy(false);await PV.print('تقرير_'+safe(d.school)+'_'+d.date,html);urls.forEach(u=>URL.revokeObjectURL(u));
+}
+async function exportMonthPdf(){
+  const ym=$('month').value;if(!ym){alert('اختر الشهر');return}mSaveField();
+  await PV.print('التقرير_الشهري_'+mName(ym)+'_'+ym.slice(0,4),PV.monthly([{tpl:tpl(),entry:mAll()[ym]||{},label:ownerLabel()}],ym));
+}
+async function attPdf(){
+  const ym=$('amonth').value;if(!ym){alert('اختر الشهر');return}attSave();
+  await PV.print('حضور_وانصراف_'+safe($('aname').value)+'_'+ym,PV.attendance({ym,name:$('aname').value.trim(),job:$('ajob').value.trim(),days:sget().days}));
+}
+async function schPdf(){
+  const S=sget(),days=[];for(let i=0;i<7;i++){const d=addDays(SCHW,i),e=S.days[d]||{};days.push({day:DAYS_AR[i],label:fmtDM(d),k:e.k,place:XDoc.placeText(e),i:(e.k&&e.k!=='lv')?e.i:'',o:(e.k&&e.k!=='lv')?e.o:'',n:e.n||''})}
+  await PV.print('جدول_الأسبوع_'+SCHW,PV.schedule({name:$('aname').value||'',fromLabel:fmtDM(SCHW),toLabel:fmtDM(addDays(SCHW,6)),days}));
+}
+async function repExportPdf(i){const r=REP.v[i];await PV.print('تقرير_'+safe(r.d.school)+'_'+r.d.date+'_'+safe(r.who),PV.daily(r.d,[],r.d._cfg||{approver:'أ/ حمدى رحيل',sector:TEAM_AR[r.team]||''}))}
+async function repMonthPdf(i){const r=REP.m[i],ym=$('rmonth').value;await PV.print('التقرير_الشهري_'+mName(ym)+'_'+safe(r.who),PV.monthly([{tpl:tplFrom(r.d.custom,r.d.hidden),entry:r.d,label:'قطاع '+r.who}],ym))}
+async function repMonthAllPdf(){
+  const ym=$('rmonth').value,list=repMon().map(x=>x.r);if(!list.length){alert('لا توجد تقارير شهرية للتجميع');return}
+  await PV.print('التقارير_الشهرية_'+mName(ym),PV.monthly(list.map(r=>({tpl:tplFrom(r.d.custom,r.d.hidden),entry:r.d,label:'قطاع '+r.who})),ym));
+}
+async function repMonthAggPdf(){
+  const ym=$('rmonth').value,list=repMon().map(x=>x.r);if(!list.length){alert('لا توجد تقارير شهرية للتجميع');return}
+  const chief=PROF.role==='chief',t=chief?$('rteam').value:'',w=$('rwho').value;
+  let label=chief?(t?'قطاع '+TEAM_AR[t]:'كل القطاعات'):'قطاع '+(TEAM_AR[PROF.team]||'');if(w)label='قطاع '+w;
+  const rows=list.map(r=>({who:r.who+(chief&&!t?' ('+(TEAM_AR[r.team]||'')+')':''),entry:r.d}));
+  await PV.print('التقرير_الشهري_المجمع_'+mName(ym),PV.monthly([{tpl:aggTpl(list.map(r=>r.d)),AG:rows,label}],ym));
+}
+
+/* ================= جدولي الأسبوعي + شيت الحضور ================= */
+const DAYS_AR=['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const pdt=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=pdt(s);d.setDate(d.getDate()+n);return iso(d)};
+const weekStart=s=>{const d=pdt(s);d.setDate(d.getDate()-d.getDay());return iso(d)};
+const fmtDM=s=>{const d=pdt(s);return d.getDate()+'/'+(d.getMonth()+1)};
+const sget=()=>Object.assign({days:{},wu:{}},jget('sched',{}));
+const sset=o=>jset('sched',o);
+const DEFT={sch:['08:00','15:20'],adm:['07:00','16:00'],mis:['08:00','15:20']};
+let SCHW=null,SVW=null,SV=[];
+const placeOf=e=>XDoc.placeText(e);
+function schOpen(){if(!SCHW)SCHW=weekStart(iso(new Date()));schRender();attInit()}
+function schToday(){SCHW=weekStart(iso(new Date()));schRender()}
+function schNav(n){SCHW=addDays(SCHW,7*n);schRender()}
+function schRender(){
+  if(!SCHW)return;const S=sget(),t=iso(new Date());
+  $('swlabel').textContent='الأسبوع من '+fmtDM(SCHW)+' إلى '+fmtDM(addDays(SCHW,6));
+  const sch=CUR_SCHOOLS.slice().sort((a,b)=>a.localeCompare(b,'ar'));let h='';
+  for(let i=0;i<7;i++){
+    const d=addDays(SCHW,i),e=S.days[d]||{},off=e.k==='lv'||(!e.k&&i>=5),k=e.k||'';
+    const opts=sch.concat(e.k==='sch'&&e.s&&!sch.includes(e.s)?[e.s]:[]);
+    h+=`<div class="dcard${off?' off':''}${k==='mis'?' mis':''}${d===t?' today':''}" id="dc_${d}"><div class="dhead"><b>${DAYS_AR[i]}</b><span class="small">${fmtDM(d)}${d===t?' (النهارده)':''}</span></div>
+     <select class="dk" onchange="schChg('${d}',true)"><option value=""${k===''?' selected':''}>— بدون —</option><option value="sch"${k==='sch'?' selected':''}>زيارة مدرسة</option><option value="adm"${k==='adm'?' selected':''}>ادارى</option><option value="mis"${k==='mis'?' selected':''}>مأمورية</option><option value="lv"${k==='lv'?' selected':''}>إجازة</option></select>
+     <select class="ds" style="display:${k==='sch'?'block':'none'}" onchange="schChg('${d}')"><option value="">— اختر المدرسة —</option>${opts.map(x=>`<option${e.s===x?' selected':''}>${esc(x)}</option>`).join('')}</select>
+     <input class="dm" style="display:${k==='mis'?'block':'none'}" placeholder="مكان / غرض المأمورية" value="${esc(k==='mis'?e.s:'')}" oninput="schChg('${d}')">
+     <div class="row dt" style="display:${k&&k!=='lv'?'flex':'none'}"><input class="di" type="time" value="${e.i||''}" onchange="schChg('${d}')"><input class="do" type="time" value="${e.o||''}" onchange="schChg('${d}')"></div>
+     <div class="dt2" style="display:${k&&k!=='lv'?'block':'none'}"><div class="small" style="margin-top:6px">الحضور والانصراف الفعلي (للمرتبات) — سيبه فاضي لو زي المخطط</div><div class="row"><input class="dai" type="time" value="${e.ai||''}" onchange="schChg('${d}')"><input class="dao" type="time" value="${e.ao||''}" onchange="schChg('${d}')"></div></div>
+     <input class="dn" placeholder="ملاحظة (اختياري)" value="${esc(e.n)}" oninput="schChg('${d}')"></div>`;
+  }
+  $('sdays').innerHTML=h;
+}
+function schChg(d,kindChanged){
+  const c=$('dc_'+d),S=sget(),old=S.days[d]||{},k=c.querySelector('.dk').value,e={};
+  if(k)e.k=k;
+  if(k==='sch')e.s=c.querySelector('.ds').value;
+  if(k==='mis')e.s=c.querySelector('.dm').value;
+  let i=c.querySelector('.di').value,o=c.querySelector('.do').value;
+  if(k!==(old.k||'')){if(DEFT[k]){i=DEFT[k][0];o=DEFT[k][1]}else{i='';o=''}}
+  if(k&&k!=='lv'){e.i=i;e.o=o;const ai=c.querySelector('.dai').value,ao=c.querySelector('.dao').value;if(k===(old.k||'')){if(ai)e.ai=ai;if(ao)e.ao=ao}}
+  const n=c.querySelector('.dn').value;if(n)e.n=n;
+  if(k||n)S.days[d]=e;else delete S.days[d];
+  const ws=weekStart(d);S.wu[ws]=Date.now();sset(S);qAdd('w',ws);
+  if(kindChanged)schRender();
+}
+function schCopyPrev(){
+  const S=sget(),pw=addDays(SCHW,-7);let n=0;
+  for(let i=0;i<7;i++){const d=addDays(SCHW,i),p=addDays(pw,i);if(!S.days[d]&&S.days[p]){const c=JSON.parse(JSON.stringify(S.days[p]));delete c.n;S.days[d]=c;n++}}
+  if(!n){alert('مفيش حاجة تتنسخ: الأسبوع السابق فاضي أو الأسبوع ده متملي');return}
+  S.wu[SCHW]=Date.now();sset(S);qAdd('w',SCHW);schRender();
+}
+/* ---- شيت الحضور ---- */
+function attInit(){
+  if(!$('amonth').value){const t=new Date(),m=t.getDate()>=21?new Date(t.getFullYear(),t.getMonth()+1,1):t;$('amonth').value=m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0')}
+  const a=jget('att',{});$('aname').value=a.name||(L.g('emp')||'').trim().split(/\s+/).slice(0,3).join(' ');$('ajob').value=a.job||'منسق تعليم اقليمي';
+}
+function attSave(){jset('att',{name:$('aname').value,job:$('ajob').value})}
+let AXB=null;
+async function attBuf(){if(!AXB){const r=await fetch('attendance.xlsx');if(!r.ok)throw new Error('تعذر تحميل قالب شيت الحضور');AXB=await r.arrayBuffer()}return AXB}
+async function attExcel(){
+  const ym=$('amonth').value;if(!ym){alert('اختر الشهر');return}attSave();busy(true);
+  try{const nm=$('aname').value.trim();
+    download(await XDoc.attendance(await attBuf(),{ym,name:nm,job:$('ajob').value.trim(),days:sget().days}),'حضور_وانصراف_'+safe(nm.split(/\s+/).slice(0,2).join(' '))+'_'+XDoc.MONTHS[+ym.slice(5,7)-1]+'.xlsx')}
+  catch(e){alert('حدث خطأ أثناء إنشاء الملف: '+e.message)}busy(false);
+}
+/* ---- عرض جداول المنسقين (رئيس قطاع / رئيس المنسقين) ---- */
+function schvNav(n){const d=$('svdate').value||iso(new Date());$('svdate').value=addDays(weekStart(d),7*n);schvLoad()}
+async function schvLoad(){
+  if(!PROF||!['sector_head','chief'].includes(PROF.role))return;
+  if(!$('svdate').value)$('svdate').value=iso(new Date());
+  const ws=weekStart($('svdate').value);SVW=ws;$('svmsg').textContent='جاري التحميل...';
+  try{
+    const f=[['ws','==',ws]];if(PROF.role==='sector_head')f.unshift(['team','==',PROF.team]);
+    const rs=await wt(_FB.queryDocs('schedules',f));
+    SV=rs.map(r=>{let o={};try{o=JSON.parse(r.json)}catch(e){}return{who:r.ownerName||'',team:r.team,upd:r.updatedAt||0,days:o.days||{}}}).sort((a,b)=>a.who.localeCompare(b.who));
+    schvRender();$('svmsg').textContent='الأسبوع من '+fmtDM(ws)+' إلى '+fmtDM(addDays(ws,6))+' — '+(SV.length?SV.length+' منسق عندهم جدول':'مفيش جداول مسجلة للأسبوع ده');
+  }catch(e){$('svmsg').textContent=errAr(e)}
+}
+function schvRender(){
+  const w=$('rwho').value,tm=PROF.role==='chief'?$('rteam').value:'',t=iso(new Date());
+  $('schv').innerHTML=SV.filter(x=>(!w||x.who===w)&&(!tm||x.team===tm)).map(x=>{
+    let rows='';for(let i=0;i<7;i++){const d=addDays(SVW,i),e=x.days[d]||{},pl=placeOf(e),tms=(e.k&&e.k!=='lv'&&(e.i||e.o))?(e.i||'')+' – '+(e.o||''):'';
+      rows+=`<tr class="${e.k==='mis'?'mis':''}${e.k==='lv'?' lv':''}${d===t?' tod':''}"><td>${DAYS_AR[i]} ${fmtDM(d)}</td><td>${esc(pl)||'—'}${e.n?`<div class="small">${esc(e.n)}</div>`:''}</td><td>${tms}</td></tr>`}
+    const upd=x.upd?new Date(x.upd).toLocaleString('ar-EG',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+    return `<div class="req"><b>${esc(x.who)}</b> <span class="small">${TEAM_AR[x.team]||''}${upd?' · آخر تحديث '+upd:''}</span><table class="sv"><tr><th>اليوم</th><th>المكان</th><th>المواعيد</th></tr>${rows}</table></div>`}).join('')||'<p class="small">—</p>';
+}
+
 /* ================= المزامنة مع السحابة ================= */
 let SYNCING=false,SYNCT=null,SYNC_STARTED=false;
-const sq=()=>Object.assign({v:[],m:[],dv:[]},jget('syncq',{}));
+const sq=()=>Object.assign({v:[],m:[],dv:[],w:[]},jget('syncq',{}));
+let SCHERR=false;
 const sqSet=q=>jset('syncq',q);
 const canSync=()=>!!PROF&&['coordinator','sector_head'].includes(PROF.role)&&!!PROF.team;
 const uname=()=>_FB.userOf(ME.email);
@@ -608,14 +802,19 @@ function syncSoon(){if(!canSync())return;clearTimeout(SYNCT);SYNCT=setTimeout(()
 function mergeTpl(c,h){const lc=jget('mcustom',[]);(c||[]).forEach(x=>{if(!lc.find(y=>y.id===x.id))lc.push(x)});jset('mcustom',lc);const lh=jget('mhidden',[]);(h||[]).forEach(x=>{if(!lh.includes(x))lh.push(x)});jset('mhidden',lh)}
 async function pullAll(ym){
   const f=[['ownerEmail','==',ME.email]];if(ym)f.push(['ym','==',ym]);
-  const [rv,rm]=await Promise.all([wt(_FB.queryDocs('visits',f)),wt(_FB.queryDocs('months',f))]);
-  let changed=false;const q=sq(),st=store(),ms=mAll(),seen=new Set();
+  const [rv,rm,rw]=await Promise.all([wt(_FB.queryDocs('visits',f)),wt(_FB.queryDocs('months',f)),wt(_FB.queryDocs('schedules',f)).catch(e=>{if(/permission-denied/.test(e.code||'')){SCHERR=true;return []}throw e})]);
+  let changed=false;const q=sq(),st=store(),ms=mAll(),seen=new Set(),S=sget(),seenW=new Set();
   rv.forEach(r=>{let v;try{v=JSON.parse(r.json)}catch(e){return}if(!v||!v.id)return;delete v._cfg;const id=v.id;seen.add(id);if(q.dv.includes(id))return;const l=st[id];
     if(!l||((v.u||0)>(l.u||0)&&!q.v.includes(id))){st[id]=v;changed=true}else if((l.u||0)>(v.u||0)&&!q.v.includes(id))q.v.push(id)});
   putStore(st);
   rm.forEach(r=>{let m;try{m=JSON.parse(r.json)}catch(e){return}const k=r.ym;if(!k)return;m=MDoc.migrate(m);seen.add('m'+k);const l=ms[k];
     if(!l||((m.u||0)>(l.u||0)&&!q.m.includes(k))){ms[k]={a:m.a||{},n:m.n||{},p:m.p||[],s:m.s||{},tv:2,u:m.u||0};mergeTpl(m.custom,m.hidden);changed=true}else if((l.u||0)>(m.u||0)&&!q.m.includes(k))q.m.push(k)});
   jset('months',ms);
+  rw.forEach(r=>{let w;try{w=JSON.parse(r.json)}catch(e){return}const ws=r.ws;if(!ws)return;seenW.add(ws);const l=S.wu[ws];
+    if(l===undefined||((w.u||0)>l&&!q.w.includes(ws))){for(let i=0;i<7;i++)delete S.days[addDays(ws,i)];Object.assign(S.days,w.days||{});S.wu[ws]=w.u||0;changed=true}
+    else if(l>(w.u||0)&&!q.w.includes(ws))q.w.push(ws)});
+  sset(S);
+  if(!ym){Object.keys(S.wu).forEach(ws=>{if(!seenW.has(ws)&&!q.w.includes(ws))q.w.push(ws)})}
   if(!ym){Object.keys(st).forEach(id=>{if(st[id].school&&!seen.has(id)&&!q.v.includes(id)&&!q.dv.includes(id))q.v.push(id)});Object.keys(ms).forEach(k=>{if(!seen.has('m'+k)&&!q.m.includes(k))q.m.push(k)})}
   sqSet(q);return changed;
 }
@@ -627,7 +826,11 @@ async function pushMonth(k){
   const m=mAll()[k];if(!m)return;
   await wt(_FB.putDoc('months',uname()+'__'+k,{ownerEmail:ME.email,team:PROF.team,ownerName:PROF.displayName||PROF.name||uname(),ym:k,updatedAt:m.u||0,json:JSON.stringify({a:m.a||{},n:m.n||{},p:m.p||[],s:m.s||{},tv:2,u:m.u||0,custom:jget('mcustom',[]),hidden:jget('mhidden',[])})}));
 }
-function refreshUI(){renderHist();buildMonth();const st=store();if(cur&&st[cur])fill(st[cur])}
+async function pushWeek(ws){
+  const S=sget(),days={};for(let i=0;i<7;i++){const d=addDays(ws,i);if(S.days[d])days[d]=S.days[d]}
+  await wt(_FB.putDoc('schedules',uname()+'__'+ws,{ownerEmail:ME.email,team:PROF.team,ownerName:PROF.displayName||PROF.name||uname(),ws,ym:ws.slice(0,7),updatedAt:S.wu[ws]||0,json:JSON.stringify({days,u:S.wu[ws]||0})}));
+}
+function refreshUI(){renderHist();buildMonth();const st=store();if(cur&&st[cur])fill(st[cur]);if($('p7').classList.contains('on'))schRender()}
 async function syncNow(opt){
   opt=opt||{};if(SYNCING||!canSync())return;
   if(!navigator.onLine){setSt('⏳ بدون نت');return}
@@ -644,15 +847,19 @@ async function syncNow(opt){
     q=sq();const st=store();
     for(const id of q.v.slice()){const v=st[id];if(v&&v.school)await pushVisit(v);q=sq();q.v=q.v.filter(x=>x!==id);sqSet(q)}
     for(const k of sq().m.slice()){await pushMonth(k);q=sq();q.m=q.m.filter(x=>x!==k);sqSet(q)}
+    for(const ws of sq().w.slice()){
+      try{await pushWeek(ws)}catch(e){if(/permission-denied/.test(e.code||'')){SCHERR=true;break}throw e}
+      q=sq();q.w=q.w.filter(x=>x!==ws);sqSet(q);
+    }
     if(init)L.s('syncInit','1');
-    setSt('☁ تمت المزامنة '+new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}));
+    setSt(SCHERR?'⚠ الجداول: قواعد Firestore محتاجة تحديث':'☁ تمت المزامنة '+new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}));
     if(changed)refreshUI();
   }catch(e){setSt(/permission-denied/.test(e.code||'')?'⚠ صلاحيات المزامنة':'⚠ فشلت المزامنة (هتتعاد تلقائي)');console.warn('sync',e)}
   SYNCING=false;
 }
 function startSync(){
   if(!canSync())return;$('restoreBtn').style.display='block';
-  if(!SYNC_STARTED){SYNC_STARTED=true;window.addEventListener('online',()=>syncNow({pull:true}));setInterval(()=>{const q=sq();if(q.v.length||q.m.length||q.dv.length)syncNow()},30000)}
+  if(!SYNC_STARTED){SYNC_STARTED=true;window.addEventListener('online',()=>syncNow({pull:true}));setInterval(()=>{const q=sq();if(q.v.length||q.m.length||q.dv.length||q.w.length)syncNow()},30000)}
   syncNow({pull:true});
 }
 
@@ -660,7 +867,7 @@ function startSync(){
 let REP={v:[],m:[]};
 function initViewer(){if(!$('rmonth').value)$('rmonth').value=new Date().toISOString().slice(0,7);$('rteamBox').style.display=PROF.role==='chief'?'block':'none'}
 async function repLoad(){
-  if(!PROF||!['sector_head','chief'].includes(PROF.role))return;
+  if(!PROF||!['sector_head','chief'].includes(PROF.role))return;schvLoad();
   const ym=$('rmonth').value;if(!ym)return;$('rmsg').textContent='جاري التحميل...';
   try{
     const f=[['ym','==',ym]];if(PROF.role==='sector_head')f.unshift(['team','==',PROF.team]);
@@ -675,10 +882,11 @@ async function repLoad(){
 const repVis=()=>{const w=$('rwho').value,t=PROF.role==='chief'?$('rteam').value:'';return REP.v.map((r,i)=>({r,i})).filter(x=>(!w||x.r.who===w)&&(!t||x.r.team===t))};
 const repMon=()=>{const w=$('rwho').value,t=PROF.role==='chief'?$('rteam').value:'';return REP.m.map((r,i)=>({r,i})).filter(x=>(!w||x.r.who===w)&&(!t||x.r.team===t))};
 function repRender(){
+  if(SV.length)schvRender();
   $('rvis').innerHTML=repVis().map(({r,i})=>`<div class="req"><b>${esc(r.d.date||'')}</b> – ${esc(r.d.school||'')}<div class="small">${esc(r.who)} · ${TEAM_AR[r.team]||''}${r.pc?` · 📷 ${r.pc} صور على موبايل المنسق`:''}</div>
-   <div class="row" style="margin-top:6px"><button class="btn sec" style="margin:0" onclick="repOpen(${i})">👁 عرض</button><button class="btn" style="margin:0" onclick="repExport(${i})">📄 وورد</button></div><div id="rd_${i}" style="display:none;margin-top:8px"></div></div>`).join('')||'<p class="small">لا توجد زيارات في الشهر ده</p>';
+   <div class="row" style="margin-top:6px"><button class="btn sec" style="margin:0" onclick="repOpen(${i})">👁 عرض</button><button class="btn" style="margin:0" onclick="repExport(${i})">📄 وورد</button><button class="btn sec" style="margin:0" onclick="repExportPdf(${i})">🖨 PDF</button></div><div id="rd_${i}" style="display:none;margin-top:8px"></div></div>`).join('')||'<p class="small">لا توجد زيارات في الشهر ده</p>';
   $('rmon').innerHTML=repMon().map(({r,i})=>`<div class="req"><b>${esc(r.who)}</b> <span class="small">${TEAM_AR[r.team]||''}</span>
-   <button class="btn sec" style="margin-top:6px" onclick="repMonthOne(${i})">📊 تصدير (وورد)</button></div>`).join('')||'<p class="small">لا توجد تقارير شهرية في الشهر ده</p>';
+   <div class="row" style="margin-top:6px"><button class="btn sec" style="margin:0" onclick="repMonthOne(${i})">📊 وورد</button><button class="btn sec" style="margin:0" onclick="repMonthPdf(${i})">🖨 PDF</button></div></div>`).join('')||'<p class="small">لا توجد تقارير شهرية في الشهر ده</p>';
 }
 function visitDetail(v){
   let h='';SECTIONS.forEach(s=>{let x='';s.items.forEach((it,i)=>{const r=(v.f||{})[s.id+'_'+i];if(r&&r.trim())x+=`<p class="small"><b>${i+1}- ${esc(it)}</b><br>${esc(r).replace(/\n/g,'<br>')}</p>`});if(x)h+=`<p><b style="color:var(--g)">${s.title}</b></p>`+x});
